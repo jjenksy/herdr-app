@@ -282,3 +282,63 @@ export async function pushRepo(root, on, branch, hasUpstream) {
 export const pullRepo = (root, on) => runGit(root, on, ["pull"], 120000);
 
 export const fetchRepo = (root, on) => runGit(root, on, ["fetch", "--prune"], 120000);
+
+// ── AI commit message ─────────────────────────────────────────────────────────
+
+const MAX_DIFF_CHARS = 60000;
+
+// Gathers what the agent needs to describe the commit that Commit would make:
+// the staged diff, or everything (tracked diff + untracked names) when nothing
+// is staged, since Commit then stages all. Amending folds in HEAD's changes.
+export async function loadCommitContext(root, on, { hasStaged, amend, hasHead }) {
+  const git = (args) => exec("git", [...READ, ...args], { cwd: root, on, timeout: 30000 });
+  const DIFF = ["--no-ext-diff", "--no-textconv", "--no-color"];
+
+  let base = [];
+  if (amend && hasHead) {
+    const parent = await git(["rev-parse", "--verify", "--quiet", "HEAD^"]);
+    base = [parent.code === 0 ? "HEAD^" : "--root"];
+  }
+  let diffArgs;
+  if (base[0] === "--root") diffArgs = null; // amending the first commit: no parent to diff against
+  else if (hasStaged || amend) diffArgs = ["diff", "--cached", ...DIFF, ...base];
+  else diffArgs = ["diff", ...DIFF, ...(hasHead ? ["HEAD"] : [])];
+
+  const [diffRes, statRes, untrackedRes, logRes] = await Promise.all([
+    diffArgs ? git(diffArgs) : git(["show", "--format=", ...DIFF, "HEAD"]),
+    diffArgs ? git([...diffArgs, "--stat"]) : git(["show", "--format=", "--stat", "HEAD"]),
+    hasStaged || amend ? null : git(["ls-files", "--others", "--exclude-standard"]),
+    hasHead ? git(["log", "-n", "12", "--format=%s"]) : null,
+  ]);
+  if (diffRes.code !== 0) throw new Error((diffRes.stderr || "git diff failed").trim());
+
+  let diff = diffRes.stdout;
+  const truncated = diff.length > MAX_DIFF_CHARS;
+  if (truncated) diff = diff.slice(0, MAX_DIFF_CHARS);
+  const untracked = (untrackedRes?.code === 0 ? untrackedRes.stdout : "").split("\n").filter(Boolean);
+  if (!diff.trim() && !untracked.length) throw new Error("No changes to describe");
+
+  return {
+    diff,
+    truncated,
+    stat: statRes.code === 0 ? statRes.stdout.trim() : "",
+    untracked,
+    recent: logRes?.code === 0 ? logRes.stdout.split("\n").filter(Boolean) : [],
+  };
+}
+
+// Runs an agent CLI once, non-interactively, and returns its stdout. Apps
+// started from the Dock get a bare PATH, so take the login shell's PATH (plus
+// the usual install folders) before starting the agent.
+const AGENT_WRAP =
+  'P=$("${SHELL:-/bin/sh}" -lc \'printf "__GVPATH__%s" "$PATH"\' 2>/dev/null </dev/null); P=${P##*__GVPATH__}; ' +
+  'PATH="${P:+$P:}$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; export PATH; exec "$@" </dev/null';
+
+export async function runAgentOnce(root, on, argv, timeout = 180000) {
+  const r = await exec("sh", ["-c", AGENT_WRAP, "gv-agent", ...argv], { cwd: root, on, timeout });
+  if (r.code !== 0) {
+    const msg = (r.stderr || r.stdout || `${argv[0]} exited with ${r.code}`).trim();
+    throw new Error(r.code === 127 ? `${argv[0]} not found on PATH` : msg.split("\n").slice(-3).join(" "));
+  }
+  return r.stdout;
+}

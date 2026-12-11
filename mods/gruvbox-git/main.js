@@ -52,6 +52,8 @@ import {
   pushRepo,
   pullRepo,
   fetchRepo,
+  loadCommitContext,
+  runAgentOnce,
 } from "./git.js";
 
 function activeLocation() {
@@ -84,6 +86,43 @@ const WF_PRESETS = {
   "opencode-default": { label: "OpenCode", short: "OpenCode", argv: ["opencode"], flag: "--prompt" },
   custom: { label: "Custom CLI", short: "Custom", argv: [], flag: null },
 };
+
+const COMMIT_MESSAGE_PROMPT =
+  "Write a git commit message for the changes below. Reply with only the commit subject line: imperative mood, at most 72 characters, no trailing period, no quotes, no code fences, no explanation. If the recent commits follow a convention (such as Conventional Commits), match it.";
+
+// The review agent, run once without a UI: `claude -p`, `opencode run`, or a
+// custom command with the prompt as its last argument.
+function commitAgentArgv(prompt) {
+  const { wf, preset } = getReviewConfig();
+  let argv = wf.reviewAgent === "custom" ? splitCmd(wf.customReviewCmd) : [...preset.argv];
+  if (!argv.length) argv = ["claude"];
+  const name = argv[0].split("/").pop();
+  if (name === "claude") return [argv[0], "-p", ...argv.slice(1), prompt];
+  if (name === "opencode") return [argv[0], "run", ...argv.slice(1), prompt];
+  return [...argv, prompt];
+}
+
+function buildCommitPrompt(ctx) {
+  const parts = [COMMIT_MESSAGE_PROMPT, ""];
+  if (ctx.recent.length) parts.push("Recent commit subjects:", ...ctx.recent.map((r) => `- ${r}`), "");
+  if (ctx.stat) parts.push("Summary:", ctx.stat, "");
+  if (ctx.untracked.length) parts.push("New untracked files (will be added):", ...ctx.untracked.map((f) => `- ${f}`), "");
+  if (ctx.diff.trim()) parts.push(ctx.truncated ? "Diff (truncated):" : "Diff:", ctx.diff);
+  return parts.join("\n");
+}
+
+// First real line of the agent's answer: skips CLI notices and code fences,
+// strips quotes and a leading "Subject:" label.
+function cleanCommitMessage(out) {
+  const lines = String(out ?? "")
+    .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("```") && !/^(⚠|warning:|note:)/i.test(l));
+  let line = lines[0] ?? "";
+  line = line.replace(/^(commit message|subject)\s*:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim();
+  return line;
+}
 
 function splitCmd(cmd) {
   const out = [];
@@ -145,6 +184,7 @@ export default class GruvboxGit extends View {
     this.message = "";
     this.filterText = "";
     this.amend = false;
+    this.generating = false;
     this.typingCommit = false;
     this.typingFilter = false;
 
@@ -728,6 +768,34 @@ export default class GruvboxGit extends View {
     this.runAction("Fetching…", () => fetchRepo(root, on), cx, { toastTitle: "Fetched remotes" });
   }
 
+  handleGenerateMessage(cx) {
+    if (!this.repo || this.busyLabel || this.generating) return;
+    const { root, on, staged, unstaged, hasHead } = this.repo;
+    if (!staged.length && !unstaged.length && !this.amend) return;
+    const ctx = this.context;
+    const amend = this.amend;
+    this.generating = true;
+    this.banner = null;
+    cx.spawn(async (cx) => {
+      try {
+        const info = await loadCommitContext(root, on, { hasStaged: staged.length > 0, amend, hasHead });
+        const out = await runAgentOnce(root, on, commitAgentArgv(buildCommitPrompt(info)));
+        const msg = cleanCommitMessage(out);
+        if (!msg) throw new Error("The agent returned an empty message");
+        if (this.isCurrent(ctx)) {
+          this.message = msg;
+          this.commitInput?.set_value(msg);
+        }
+      } catch (err) {
+        if (this.isCurrent(ctx)) this.banner = { level: "error", text: `Commit message: ${String(err?.message ?? err)}` };
+      } finally {
+        this.generating = false;
+        cx.notify();
+      }
+    });
+    cx.notify();
+  }
+
   handleAIReview() {
     if (!this.repo) return;
     const { wf, preset } = getReviewConfig();
@@ -1239,7 +1307,26 @@ export default class GruvboxGit extends View {
           .border_color(this.typingCommit ? t.accent : t.input)
           .cursor_text()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .child(Input.new(this.commitInput).w_full().h_full().text_size(12).text_color(t.foreground)),
+          .child(div().flex_1().h_full().child(Input.new(this.commitInput).w_full().h_full().text_size(12).text_color(t.foreground)))
+          .when(Boolean(repo && (stagedCount > 0 || unstagedCount > 0 || this.amend)), (el) => {
+            const { preset } = getReviewConfig();
+            const busy = this.generating || Boolean(this.busyLabel);
+            return el.child(
+              div()
+                .id("gv-gen-msg-btn")
+                .size(22)
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(5)
+                .text_color(this.generating ? t.accent : t.dim)
+                .when(!busy, (b) => b.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.accent)))
+                .tooltip(this.generating ? "Generating commit message…" : `Generate commit message with ${preset.label}`)
+                .on_click((_e, cx) => this.handleGenerateMessage(cx))
+                .child(this.generating ? "…" : svg("mods/gruvbox-workflow/sparkle.svg").size(13)),
+            );
+          }),
       )
       .child(
         h_flex()
