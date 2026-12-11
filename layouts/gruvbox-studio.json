@@ -1,0 +1,183 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Gruvbox Studio",
+  "preview": "layouts/gruvbox-studio.svg",
+  "theme": "gruvbox-dark-hard",
+  "font": "JetBrains Mono",
+  "font_size": 13.5,
+  "ui_font": "Geist",
+  "titlebar": "none",
+  "traffic_lights": [14, 13],
+  "background": "chrome",
+  "terminal_padding": [6, 12],
+  "resizable": false,
+  "options": {
+    "diff_view": {
+      "kind": "choice",
+      "label": "Default diff mode",
+      "description": "Default mode for the VS Code Diff Editor.",
+      "default": "split",
+      "choices": [
+        { "value": "split", "label": "Side-by-side" },
+        { "value": "unified", "label": "Unified" }
+      ]
+    },
+    "show_statusbar": {
+      "kind": "switch",
+      "label": "Bottom status bar",
+      "description": "Show the Gruvbox Git & agent status bar.",
+      "default": true,
+      "set": {
+        "off": {
+          "statusbar": { "hidden": true }
+        }
+      }
+    }
+  },
+  "children": [
+    {
+      "id": "titlebar",
+      "type": "block",
+      "size": { "px": 40 },
+      "window_drag": true,
+      "content": { "mod": "gruvbox-studio", "props": { "part": "titlebar" } }
+    },
+    {
+      "id": "body",
+      "type": "row",
+      "resizable": false,
+      "children": [
+        {
+          "id": "workbench",
+          "type": "row",
+          "divider": {
+            "width": 1,
+            "color": "border",
+            "hover": "accent",
+            "active": "accent"
+          },
+          "children": [
+            {
+              "id": "main-col",
+              "type": "column",
+              "divider": {
+                "width": 1,
+                "color": "border",
+                "hover": "accent",
+                "active": "accent"
+              },
+              "children": [
+                {
+                  "id": "editor",
+                  "type": "block",
+                  "size": { "weight": 3 },
+                  "min": 140,
+                  "content": { "mod": "gruvbox-git", "props": { "mode": "editor", "bare": true } }
+                },
+                {
+                  "id": "terminal-panel",
+                  "type": "column",
+                  "size": { "weight": 2 },
+                  "min": 110,
+                  "resizable": false,
+                  "children": [
+                    {
+                      "id": "panel-head",
+                      "type": "block",
+                      "size": { "px": 34 },
+                      "content": { "mod": "gruvbox-studio", "props": { "part": "panel-header" } }
+                    },
+                    {
+                      "id": "terminal",
+                      "type": "block",
+                      "background": "border",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "gap": 1,
+                          "background": "background",
+                          "border": { "width": 1, "color": "background" },
+                          "focus": { "width": 1, "color": "accent" },
+                          "focus_lone": false,
+                          "veil": 0.14,
+                          "lone": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "sidebar",
+              "type": "stack",
+              "active": "cockpit",
+              "size": { "px": 310 },
+              "min": 210,
+              "max": 600,
+              "background": "chrome",
+              "children": [
+                {
+                  "id": "cockpit",
+                  "type": "column",
+                  "divider": {
+                    "width": 1,
+                    "color": "border",
+                    "hover": "accent",
+                    "active": "accent"
+                  },
+                  "children": [
+                    {
+                      "id": "spaces-list",
+                      "type": "block",
+                      "size": { "weight": 0.9 },
+                      "min": 80,
+                      "content": { "mod": "sheet-side", "props": { "part": "spaces" } }
+                    },
+                    {
+                      "id": "agents-list",
+                      "type": "block",
+                      "size": { "weight": 0.9 },
+                      "min": 80,
+                      "content": { "mod": "sheet-side", "props": { "part": "agents" } }
+                    },
+                    {
+                      "id": "needs-review",
+                      "type": "block",
+                      "size": { "weight": 1.45 },
+                      "min": 110,
+                      "content": { "mod": "gruvbox-review" }
+                    }
+                  ]
+                },
+                {
+                  "id": "scm",
+                  "type": "block",
+                  "content": { "mod": "gruvbox-git", "props": { "mode": "scm", "bare": true } }
+                },
+                {
+                  "id": "files",
+                  "type": "block",
+                  "content": { "mod": "files", "props": { "bare": true } }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "activity",
+          "type": "block",
+          "size": { "px": 46 },
+          "content": { "mod": "gruvbox-studio", "props": { "part": "activity" } }
+        }
+      ]
+    },
+    {
+      "id": "statusbar",
+      "type": "block",
+      "size": { "px": 24 },
+      "content": { "mod": "gruvbox-status" }
+    }
+  ]
+}

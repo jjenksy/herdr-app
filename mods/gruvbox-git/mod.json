@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "title": "Gruvbox Git Review",
+  "focusable": true,
+  "palette": [
+    {
+      "title": "Open Full Git Diff Workbench",
+      "command": "mod.open",
+      "args": { "name": "gruvbox-git" },
+      "group": "Git",
+      "words": "git diff review commit push stage vscode"
+    }
+  ]
+}
