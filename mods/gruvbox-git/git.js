@@ -332,7 +332,7 @@ export async function loadCommitContext(root, on, { hasStaged, amend, hasHead })
 // the usual install folders) before starting the agent.
 const AGENT_WRAP =
   'P=$("${SHELL:-/bin/sh}" -lc \'printf "__GVPATH__%s" "$PATH"\' 2>/dev/null </dev/null); P=${P##*__GVPATH__}; ' +
-  'PATH="${P:+$P:}$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; export PATH; exec "$@" </dev/null';
+  'PATH="${P:+$P:}$HOME/.local/bin:$HOME/.opencode/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; export PATH; exec "$@" </dev/null';
 
 export async function runAgentOnce(root, on, argv, timeout = 180000) {
   const r = await exec("sh", ["-c", AGENT_WRAP, "gv-agent", ...argv], { cwd: root, on, timeout });

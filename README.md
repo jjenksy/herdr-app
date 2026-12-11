@@ -45,10 +45,21 @@ Herdr applies changes live, so the window updates within a second. Check for pro
 
 ### Updating
 
-Pull and copy again. Copying replaces the mod files in place, and Herdr hot-reloads them:
+Because this repo is public, you can clone and pull over HTTPS on any machine with no GitHub login or SSH key required. Pull, copy the updated files in, and verify the mods load (Herdr hot-reloads them within a second):
 
 ```sh
+HERDR_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 git pull && cp -R themes layouts mods "$HERDR_HOME/"
+for m in mods/*/; do herdr-app check "$HERDR_HOME/mods/$(basename "$m")"; done
+herdr-app status
+```
+
+`cp -R` overwrites existing files in place, so if a mod or layout is ever removed or renamed in the repo, delete the old copy from `$HERDR_HOME` manually.
+
+If an existing clone uses an SSH `origin` URL on a machine without your GitHub SSH key, switch it to HTTPS once:
+
+```sh
+git remote set-url origin https://github.com/jjenksy/herdr-app.git
 ```
 
 ### Uninstalling
