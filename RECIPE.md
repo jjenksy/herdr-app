@@ -24,7 +24,7 @@ Two cohesive **Gruvbox Dark Hard** (`#1d2021` / `#17191a`) macOS layouts for Her
 - `layouts/gruvbox-studio.json` (+ `.svg`) & `layouts/gruvbox-hard.json` (+ `.svg`).
 - `mods/gruvbox-git/` — VS Code-style Source Control & Diff Editor (`main.js`, `diff.js`, `syntax.js`, `git.js`, 16 icons): `-U99999` full-context diffs with clickable `on_item_click` context folds, Gruvbox syntax highlighting composited with word-level diffs, per-hunk Stage/Unstage/Revert, Recent Commits diff inspection, ✦ AI commit-message generation (runs the review agent headless on the staged diff), Commit / Commit & Push / Amend / Pull / Push / Fetch, and one-click AI Review launch.
 - `mods/gruvbox-review/` — Cross-space **Needs Review** queue scanning all active Git spaces (local & remote) for uncommitted edits, staged files, and unpushed commits (`Review`, `⤢`, `AI Review`, `Commit & Push →`, and direct `Push ↑N` / `Publish`).
-- `mods/gruvbox-workflow/` — Configurable Coding & Pre-Commit AI Review modal (`Claude Code`, `OpenCode · Claude Opus`, `OpenCode · Claude Sonnet`, `OpenCode`, `Custom CLI`, `Swap ⇄`, placement choice, and editable review prompt). AI Review passes the review prompt to `claude` as its first message (to OpenCode via `--prompt`).
+- `mods/gruvbox-workflow/` — Configurable Coding & Pre-Commit AI Review modal (`Claude Code`, `OpenCode · Claude Opus`, `OpenCode · Claude Sonnet`, `OpenCode`, `Custom CLI`, `Swap ⇄`, placement choice, and editable review and commit-message prompts). AI Review passes the review prompt to `claude` as its first message (to OpenCode via `--prompt`).
 - `mods/gruvbox-studio/`, `mods/gruvbox-tabs/`, `mods/gruvbox-pane/`, `mods/gruvbox-status/` — Custom Gruvbox Dark Hard macOS chrome.
 
 ## Install

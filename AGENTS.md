@@ -34,7 +34,7 @@ Mods cannot import each other at run time. They share state through Herdr's `sha
 
 | Key | Written by | Read by | Meaning |
 |---|---|---|---|
-| `gruvbox.workflow` | workflow | git, review, studio, tabs, status | `{codingAgent, reviewAgent, reviewPlacement, reviewPrompt, customCodingCmd, customReviewCmd}` |
+| `gruvbox.workflow` | workflow | git, review, studio, tabs, status | `{codingAgent, reviewAgent, reviewPlacement, reviewPrompt, commitPrompt, customCodingCmd, customReviewCmd}` |
 | `gruvbox.gitSummary` | git | studio, tabs, status | Branch / ahead / behind / change counts for the active space |
 | `gruvbox.reviewCount` | review | studio, status | Cross-space Needs Review summary |
 | `gruvbox.editorOpen` | git, review | git (editor copy) | Request to open a file or commit in the diff editor |
@@ -49,7 +49,7 @@ Agent presets live in `mods/gruvbox-workflow/main.js` (`AGENT_PRESETS`). Several
 grep -rn "opencode-opus\|codingAgent\|reviewAgent" mods/
 ```
 
-The ✦ commit-message button (`handleGenerateMessage` in `mods/gruvbox-git/main.js`) runs the review agent headless through `runAgentOnce` in `git.js`. That helper restores the login shell's PATH, because apps started from the Dock get a bare one. `commitAgentArgv` maps presets to `claude -p` or `opencode run`.
+The ✦ commit-message button (`handleGenerateMessage` in `mods/gruvbox-git/main.js`) runs the review agent headless through `runAgentOnce` in `git.js`. That helper restores the login shell's PATH, because apps started from the Dock get a bare one. `commitAgentArgv` maps presets to `claude -p` or `opencode run`. The prompt comes from `commitPrompt` (edited in the workflow dialog). `COMMIT_MESSAGE_PROMPT` in the git mod is the fallback, and must stay in step with `DEFAULT_COMMIT_PROMPT` in the workflow mod. Both mods treat a saved copy of the old subject-only prompt (`LEGACY_COMMIT_PROMPT`) as the new default. The commit box is a `Textarea` (multi-line), so messages keep their body, and ⌘Enter commits.
 
 `claude` is the default coding and review agent. Claude Code gets the review prompt as its first argument; OpenCode presets use `promptFlag: "--prompt"`.
 

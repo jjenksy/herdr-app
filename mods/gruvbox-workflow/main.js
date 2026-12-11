@@ -11,6 +11,14 @@ export const WORKFLOW_KEY = "gruvbox.workflow";
 export const DEFAULT_REVIEW_PROMPT =
   "Review all uncommitted and staged git changes in this repository before I commit and push. Focus on bugs, edge cases, regressions, security/error handling, and missing tests. Summarize actionable findings concisely by severity.";
 
+// Keep in step with COMMIT_MESSAGE_PROMPT in mods/gruvbox-git/main.js (its fallback).
+export const DEFAULT_COMMIT_PROMPT =
+  "Write a git commit message for the changes below. Reply with only the message, no quotes, code fences or explanation. First line: a subject in imperative mood, at most 72 characters, no trailing period. Then a blank line and a short body that explains what changed and why, wrapped at 72 characters (use \"-\" bullets for several changes). Leave out the body only for trivial changes. If the recent commits follow a convention (such as Conventional Commits), match it.";
+
+// The subject-only default shipped before bodies; saved copies of it are upgraded.
+export const LEGACY_COMMIT_PROMPT =
+  "Write a git commit message for the changes below. Reply with only the commit subject line: imperative mood, at most 72 characters, no trailing period, no quotes, no code fences, no explanation. If the recent commits follow a convention (such as Conventional Commits), match it.";
+
 export const AGENT_PRESETS = [
   {
     id: "claude",
@@ -64,6 +72,7 @@ export const DEFAULT_WORKFLOW = {
   reviewAgent: "claude",
   reviewPlacement: "tab", // "tab" | "right" | "down"
   reviewPrompt: DEFAULT_REVIEW_PROMPT,
+  commitPrompt: DEFAULT_COMMIT_PROMPT,
   customCodingCmd: "claude",
   customReviewCmd: "claude",
 };
@@ -94,10 +103,12 @@ export function splitCommand(cmd) {
 
 export function getWorkflow() {
   const stored = shared(WORKFLOW_KEY);
-  return {
+  const wf = {
     ...DEFAULT_WORKFLOW,
     ...(stored && typeof stored === "object" ? stored : {}),
   };
+  if (wf.commitPrompt === LEGACY_COMMIT_PROMPT) wf.commitPrompt = DEFAULT_COMMIT_PROMPT;
+  return wf;
 }
 
 export function saveWorkflow(patch) {
@@ -230,6 +241,16 @@ export default class GruvboxWorkflowModal extends View {
     this.promptInput.on("focus", (_e, cx) => { this.focusedField = "prompt"; cx.notify(); });
     this.promptInput.on("blur", (_e, cx) => { if (this.focusedField === "prompt") this.focusedField = null; cx.notify(); });
 
+    this.commitPromptText = wf.commitPrompt;
+    this.commitPromptInput = InputState.new({ value: this.commitPromptText, placeholder: "Commit message prompt…" });
+    this.commitPromptInput.on("change", (_e, cx) => {
+      this.commitPromptText = this.commitPromptInput.value();
+      saveWorkflow({ commitPrompt: this.commitPromptText });
+      cx.notify();
+    });
+    this.commitPromptInput.on("focus", (_e, cx) => { this.focusedField = "commitPrompt"; cx.notify(); });
+    this.commitPromptInput.on("blur", (_e, cx) => { if (this.focusedField === "commitPrompt") this.focusedField = null; cx.notify(); });
+
     this.codingCmdInput = InputState.new({ value: this.customCoding, placeholder: "e.g. claude --model opus" });
     this.codingCmdInput.on("change", (_e, cx) => {
       this.customCoding = this.codingCmdInput.value();
@@ -251,6 +272,7 @@ export default class GruvboxWorkflowModal extends View {
 
   close() {
     this.promptInput?.release();
+    this.commitPromptInput?.release();
     this.codingCmdInput?.release();
     this.reviewCmdInput?.release();
   }
@@ -338,6 +360,42 @@ export default class GruvboxWorkflowModal extends View {
         })
         .child(label);
     };
+
+    const promptField = (resetId, field, label, input, reset) =>
+      v_flex()
+        .pt(4)
+        .gap(5)
+        .child(
+          h_flex()
+            .items_center()
+            .justify_between()
+            .child(div().text_size(11.5).text_color(t.muted).child(label))
+            .child(
+              div()
+                .id(resetId)
+                .text_size(11)
+                .text_color(t.dim)
+                .cursor_pointer()
+                .hover((s) => s.text_color(t.accent))
+                .on_click((_e, cx) => {
+                  reset();
+                  cx.notify();
+                })
+                .child("Reset default"),
+            ),
+        )
+        .child(
+          div()
+            .h(34)
+            .px(9)
+            .flex()
+            .items_center()
+            .rounded(6)
+            .bg(t.surface)
+            .border_1()
+            .border_color(this.focusedField === field ? t.accent : t.input)
+            .child(Input.new(input).w_full().h_full().text_size(12).text_color(t.foreground)),
+        );
 
     return v_flex()
       .id("gruvbox-workflow-modal")
@@ -489,42 +547,18 @@ export default class GruvboxWorkflowModal extends View {
               .child(placeChoice("down", "Split Down")),
           )
           .child(
-            v_flex()
-              .pt(4)
-              .gap(5)
-              .child(
-                h_flex()
-                  .items_center()
-                  .justify_between()
-                  .child(div().text_size(11.5).text_color(t.muted).child("Review Prompt (passed automatically on launch)"))
-                  .child(
-                    div()
-                      .id("wf-reset-prompt")
-                      .text_size(11)
-                      .text_color(t.dim)
-                      .cursor_pointer()
-                      .hover((s) => s.text_color(t.accent))
-                      .on_click((_e, cx) => {
-                        this.promptText = DEFAULT_REVIEW_PROMPT;
-                        this.promptInput.set_value(DEFAULT_REVIEW_PROMPT);
-                        saveWorkflow({ reviewPrompt: DEFAULT_REVIEW_PROMPT });
-                        cx.notify();
-                      })
-                      .child("Reset default"),
-                  ),
-              )
-              .child(
-                div()
-                  .h(34)
-                  .px(9)
-                  .flex()
-                  .items_center()
-                  .rounded(6)
-                  .bg(t.surface)
-                  .border_1()
-                  .border_color(this.focusedField === "prompt" ? t.accent : t.input)
-                  .child(Input.new(this.promptInput).w_full().h_full().text_size(12).text_color(t.foreground)),
-              ),
+            promptField("wf-reset-prompt", "prompt", "Review Prompt (passed automatically on launch)", this.promptInput, () => {
+              this.promptText = DEFAULT_REVIEW_PROMPT;
+              this.promptInput.set_value(DEFAULT_REVIEW_PROMPT);
+              saveWorkflow({ reviewPrompt: DEFAULT_REVIEW_PROMPT });
+            }),
+          )
+          .child(
+            promptField("wf-reset-commit-prompt", "commitPrompt", "Commit Message Prompt (✦ in Source Control, uses the review agent)", this.commitPromptInput, () => {
+              this.commitPromptText = DEFAULT_COMMIT_PROMPT;
+              this.commitPromptInput.set_value(DEFAULT_COMMIT_PROMPT);
+              saveWorkflow({ commitPrompt: DEFAULT_COMMIT_PROMPT });
+            }),
           ),
       )
       // Footer quick launch & close

@@ -88,8 +88,9 @@ Open the workflow dialog by clicking **`✦ Code: claude · Rev: claude`** in th
 | Swap ⇄ | Swaps the coding and review agents |
 | Review placement | New tab, split right, or split down |
 | Review prompt | Editable text sent to the review agent |
+| Commit message prompt | Instructions for the ✦ commit-message button (Reset default restores the built-in one) |
 
-The ✦ commit-message button also uses the review agent. It runs it once without a terminal (`claude -p`, or `opencode run` for OpenCode presets) on the staged diff, or on all changes when nothing is staged, and fills in a one-line subject that you can edit before committing.
+The ✦ commit-message button also uses the review agent. It runs it once without a terminal (`claude -p`, or `opencode run` for OpenCode presets) on the staged diff, or on all changes when nothing is staged, and fills in a subject line plus a short body, which you can edit before committing. The message box grows to fit, and **⌘Enter** commits. Change its instructions with **Commit Message Prompt** in the workflow dialog.
 
 With **Custom CLI** you type any command line, for example `claude --model opus`. Claude Code receives the review prompt as its first message, and OpenCode gets it through `--prompt`. The settings are saved in Herdr's shared state, so every Gruvbox mod picks them up right away.
 

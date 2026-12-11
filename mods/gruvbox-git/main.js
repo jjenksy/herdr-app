@@ -11,6 +11,8 @@ import {
   v_flex,
   h_flex,
   InputState,
+  TextareaState,
+  Textarea,
   Input,
   Scrollbar,
   v_virtual_list,
@@ -87,7 +89,10 @@ const WF_PRESETS = {
   custom: { label: "Custom CLI", short: "Custom", argv: [], flag: null },
 };
 
+// Fallback; the dialog's editable copy is commitPrompt in shared("gruvbox.workflow").
 const COMMIT_MESSAGE_PROMPT =
+  "Write a git commit message for the changes below. Reply with only the message, no quotes, code fences or explanation. First line: a subject in imperative mood, at most 72 characters, no trailing period. Then a blank line and a short body that explains what changed and why, wrapped at 72 characters (use \"-\" bullets for several changes). Leave out the body only for trivial changes. If the recent commits follow a convention (such as Conventional Commits), match it.";
+const LEGACY_COMMIT_PROMPT =
   "Write a git commit message for the changes below. Reply with only the commit subject line: imperative mood, at most 72 characters, no trailing period, no quotes, no code fences, no explanation. If the recent commits follow a convention (such as Conventional Commits), match it.";
 
 // The review agent, run once without a UI: `claude -p`, `opencode run`, or a
@@ -103,7 +108,9 @@ function commitAgentArgv(prompt) {
 }
 
 function buildCommitPrompt(ctx) {
-  const parts = [COMMIT_MESSAGE_PROMPT, ""];
+  const custom = shared("gruvbox.workflow")?.commitPrompt;
+  const usable = typeof custom === "string" && custom.trim() && custom !== LEGACY_COMMIT_PROMPT;
+  const parts = [usable ? custom.trim() : COMMIT_MESSAGE_PROMPT, ""];
   if (ctx.recent.length) parts.push("Recent commit subjects:", ...ctx.recent.map((r) => `- ${r}`), "");
   if (ctx.stat) parts.push("Summary:", ctx.stat, "");
   if (ctx.untracked.length) parts.push("New untracked files (will be added):", ...ctx.untracked.map((f) => `- ${f}`), "");
@@ -111,17 +118,26 @@ function buildCommitPrompt(ctx) {
   return parts.join("\n");
 }
 
-// First real line of the agent's answer: skips CLI notices and code fences,
-// strips quotes and a leading "Subject:" label.
+// The agent's answer as "subject\n\nbody": drops CLI notices before it and
+// code fences, strips quotes and a "Subject:" label from the subject, and
+// keeps exactly one blank line between subject and body.
 function cleanCommitMessage(out) {
   const lines = String(out ?? "")
     .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
+    .replace(/\r/g, "")
     .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("```") && !/^(⚠|warning:|note:)/i.test(l));
-  let line = lines[0] ?? "";
-  line = line.replace(/^(commit message|subject)\s*:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim();
-  return line;
+    .map((l) => l.replace(/\s+$/, ""))
+    .filter((l) => !l.trim().startsWith("```"));
+  while (lines.length && (!lines[0].trim() || /^(⚠|warning:|note:)/i.test(lines[0].trim()))) lines.shift();
+  if (!lines.length) return "";
+  const subject = lines
+    .shift()
+    .trim()
+    .replace(/^(commit message|subject)\s*:\s*/i, "")
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .trim();
+  const body = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim().replace(/^body\s*:\s*/i, "");
+  return body ? `${subject}\n\n${body}` : subject;
 }
 
 function splitCmd(cmd) {
@@ -189,13 +205,16 @@ export default class GruvboxGit extends View {
     this.typingFilter = false;
 
     if (!this.isEditorOnly) {
-      this.commitInput = InputState.new({ placeholder: "Message (Enter to commit)" });
+      this.commitInput = TextareaState.new({ placeholder: "Message (⌘Enter to commit)" });
+      this.commitInput.set_auto_grow(1, 10);
       this.commitInput.on("change", (_e, cx) => {
         const had = Boolean(this.message.trim());
         this.message = this.commitInput.value();
         if (had !== Boolean(this.message.trim())) cx.notify();
       });
-      this.commitInput.on("submit", (_e, cx) => this.handleCommit(cx, false));
+      this.commitInput.on("submit", (e, cx) => {
+        if (e?.secondary) this.handleCommit(cx, false);
+      });
       this.commitInput.on("focus", (_e, cx) => {
         this.typingCommit = true;
         cx.notify();
@@ -1297,17 +1316,18 @@ export default class GruvboxGit extends View {
       .child(
         div()
           .id("gv-commit-box")
-          .h(32)
+          .min_h(32)
           .px(9)
+          .py(4)
           .flex()
-          .items_center()
+          .items_start()
           .rounded(7)
           .bg(t.background)
           .border_1()
           .border_color(this.typingCommit ? t.accent : t.input)
           .cursor_text()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .child(div().flex_1().h_full().child(Input.new(this.commitInput).w_full().h_full().text_size(12).text_color(t.foreground)))
+          .child(div().flex_1().min_w(0).pt(1).child(Textarea.new(this.commitInput).w_full().text_size(12).text_color(t.foreground)))
           .when(Boolean(repo && (stagedCount > 0 || unstagedCount > 0 || this.amend)), (el) => {
             const { preset } = getReviewConfig();
             const busy = this.generating || Boolean(this.busyLabel);

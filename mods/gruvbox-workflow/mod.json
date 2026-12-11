@@ -3,13 +3,15 @@
   "title": "Gruvbox Agent Workflow",
   "overlay": {
     "width": 680,
-    "height": 530
+    "height": 570
   },
   "palette": [
     {
       "title": "Configure Coding & Review Agents",
       "command": "mod.open",
-      "args": { "name": "gruvbox-workflow" },
+      "args": {
+        "name": "gruvbox-workflow"
+      },
       "group": "Workflow",
       "words": "opencode claude opus antigravity agy copilot review coding swap"
     }
