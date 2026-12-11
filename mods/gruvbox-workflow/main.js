@@ -1,5 +1,5 @@
 // Configurable Coding + Pre-Commit Code Review Agent Workflow for Gruvbox Herdr.
-// Defaults: Coding = Antigravity CLI (agy), Review = OpenCode (Copilot Claude Opus 5.5).
+// Defaults: Coding = Claude Code (claude), Review = Claude Code (claude).
 // All settings persist in shared("gruvbox.workflow") and are readable by every Gruvbox mod.
 
 import { View, div, svg } from "gpui-kit";
@@ -13,12 +13,12 @@ export const DEFAULT_REVIEW_PROMPT =
 
 export const AGENT_PRESETS = [
   {
-    id: "agy",
-    label: "Antigravity CLI",
-    short: "agy",
-    detail: "agy (Antigravity coding agent)",
-    argv: ["agy"],
-    promptFlag: "-i",
+    id: "claude",
+    label: "Claude Code",
+    short: "claude",
+    detail: "claude (Claude Code)",
+    argv: ["claude"],
+    promptFlag: null,
     colorToken: "accent",
   },
   {
@@ -60,12 +60,12 @@ export const AGENT_PRESETS = [
 ];
 
 export const DEFAULT_WORKFLOW = {
-  codingAgent: "agy",
-  reviewAgent: "opencode-opus",
+  codingAgent: "claude",
+  reviewAgent: "claude",
   reviewPlacement: "tab", // "tab" | "right" | "down"
   reviewPrompt: DEFAULT_REVIEW_PROMPT,
-  customCodingCmd: "agy",
-  customReviewCmd: "opencode -m github-copilot/claude-opus-5.5",
+  customCodingCmd: "claude",
+  customReviewCmd: "claude",
 };
 
 const withAlpha = (hex, aa) => (typeof hex === "string" && hex.startsWith("#") ? hex.slice(0, 7) + aa : hex);
@@ -118,7 +118,7 @@ export function buildAgentArgv(role, wf = getWorkflow(), { includePrompt = false
     id === "custom"
       ? splitCommand(role === "review" ? wf.customReviewCmd : wf.customCodingCmd)
       : [...preset.argv];
-  if (!argv.length) argv = role === "review" ? ["opencode", "-m", "github-copilot/claude-opus-5.5"] : ["agy"];
+  if (!argv.length) argv = ["claude"];
 
   if (includePrompt && wf.reviewPrompt?.trim()) {
     const prompt = wf.reviewPrompt.trim();
@@ -128,6 +128,8 @@ export function buildAgentArgv(role, wf = getWorkflow(), { includePrompt = false
       argv = [...argv, "--prompt", prompt];
     } else if (argv[0] === "agy") {
       argv = [...argv, "-i", prompt];
+    } else if (argv[0] === "claude") {
+      argv = [...argv, prompt];
     }
   }
   return { argv, preset };
@@ -228,7 +230,7 @@ export default class GruvboxWorkflowModal extends View {
     this.promptInput.on("focus", (_e, cx) => { this.focusedField = "prompt"; cx.notify(); });
     this.promptInput.on("blur", (_e, cx) => { if (this.focusedField === "prompt") this.focusedField = null; cx.notify(); });
 
-    this.codingCmdInput = InputState.new({ value: this.customCoding, placeholder: "e.g. agy --model ..." });
+    this.codingCmdInput = InputState.new({ value: this.customCoding, placeholder: "e.g. claude --model opus" });
     this.codingCmdInput.on("change", (_e, cx) => {
       this.customCoding = this.codingCmdInput.value();
       saveWorkflow({ customCodingCmd: this.customCoding });
@@ -387,7 +389,7 @@ export default class GruvboxWorkflowModal extends View {
                   .text_size(11.5)
                   .text_color(t.dim)
                   .truncate()
-                  .child("Swap freely between Antigravity CLI and OpenCode (Copilot Claude)."),
+                  .child("Swap freely between Claude Code and OpenCode (Copilot Claude)."),
               ),
           )
           .child(

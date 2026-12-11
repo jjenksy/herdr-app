@@ -6,7 +6,7 @@ import { h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, shared, theme, home, run, openOverlay, layout } from "herdr";
 
 const SHORT_AGENT = {
-  agy: "agy",
+  claude: "claude",
   "opencode-opus": "Opus",
   "opencode-sonnet": "Sonnet",
   "opencode-default": "OpenCode",
@@ -92,8 +92,8 @@ export default class GruvboxStatus extends View {
     const reviewRepos = review?.repos ?? 0;
     const reviewFiles = review?.files ?? 0;
     const wf = shared("gruvbox.workflow") ?? {};
-    const codingShort = SHORT_AGENT[wf.codingAgent] ?? "agy";
-    const reviewShort = SHORT_AGENT[wf.reviewAgent] ?? "Opus";
+    const codingShort = SHORT_AGENT[wf.codingAgent] ?? "claude";
+    const reviewShort = SHORT_AGENT[wf.reviewAgent] ?? "claude";
 
     const allAgents = agents();
     const blocked = allAgents.filter((a) => a.status === "blocked").length;

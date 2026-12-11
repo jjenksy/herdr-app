@@ -41,7 +41,7 @@ const clean = (s) =>
 const TAB_HEIGHT = 35;
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false"];
 const CODING_CFG = {
-  agy: { short: "agy", label: "Antigravity CLI", argv: ["agy"] },
+  claude: { short: "claude", label: "Claude Code", argv: ["claude"] },
   "opencode-opus": { short: "Opus", label: "OpenCode · Claude Opus", argv: ["opencode", "-m", "github-copilot/claude-opus-5.5"] },
   "opencode-sonnet": { short: "Sonnet", label: "OpenCode · Claude Sonnet", argv: ["opencode", "-m", "github-copilot/claude-sonnet-5.5"] },
   "opencode-default": { short: "OpenCode", label: "OpenCode", argv: ["opencode"] },
@@ -849,8 +849,8 @@ export default class GruvboxTabs extends View {
           )
           .when(showPanelLabels, (el) => {
             const wf = shared("gruvbox.workflow") ?? {};
-            const id = wf.codingAgent ?? "agy";
-            const preset = CODING_CFG[id] ?? CODING_CFG.agy;
+            const id = wf.codingAgent ?? "claude";
+            const preset = CODING_CFG[id] ?? CODING_CFG.claude;
             return el.child(
               h_flex()
                 .id("wb-launch-coding")
@@ -872,7 +872,7 @@ export default class GruvboxTabs extends View {
                 .on_mouse_down("left", stop)
                 .on_click(() => {
                   let argv = id === "custom" ? splitCmd(wf.customCodingCmd) : [...preset.argv];
-                  if (!argv.length) argv = ["agy"];
+                  if (!argv.length) argv = ["claude"];
                   const loc = activeLocation();
                   run("tab.new", {
                     ...(space ? { space: space.id } : {}),

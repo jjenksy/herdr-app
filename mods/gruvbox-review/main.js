@@ -28,7 +28,7 @@ const DEFAULT_REVIEW_PROMPT =
   "Review all uncommitted and staged git changes in this repository before I commit and push. Focus on bugs, edge cases, regressions, security/error handling, and missing tests. Summarize actionable findings concisely by severity.";
 
 const REVIEW_PRESETS = {
-  agy: { label: "Antigravity CLI", short: "agy", argv: ["agy"], flag: "-i" },
+  claude: { label: "Claude Code", short: "claude", argv: ["claude"], flag: null },
   "opencode-opus": { label: "OpenCode · Claude Opus", short: "Opus", argv: ["opencode", "-m", "github-copilot/claude-opus-5.5"], flag: "--prompt" },
   "opencode-sonnet": { label: "OpenCode · Claude Sonnet", short: "Sonnet", argv: ["opencode", "-m", "github-copilot/claude-sonnet-5.5"], flag: "--prompt" },
   "opencode-default": { label: "OpenCode", short: "OpenCode", argv: ["opencode"], flag: "--prompt" },
@@ -53,25 +53,26 @@ function splitCmd(cmd) {
 function activeWorkflow() {
   const s = shared("gruvbox.workflow");
   return {
-    codingAgent: "agy",
-    reviewAgent: "opencode-opus",
+    codingAgent: "claude",
+    reviewAgent: "claude",
     reviewPlacement: "tab",
     reviewPrompt: DEFAULT_REVIEW_PROMPT,
-    customReviewCmd: "opencode -m github-copilot/claude-opus-5.5",
+    customReviewCmd: "claude",
     ...(s && typeof s === "object" ? s : {}),
   };
 }
 
 function launchAIReview(item) {
   const wf = activeWorkflow();
-  const preset = REVIEW_PRESETS[wf.reviewAgent] ?? REVIEW_PRESETS["opencode-opus"];
+  const preset = REVIEW_PRESETS[wf.reviewAgent] ?? REVIEW_PRESETS.claude;
   let argv = wf.reviewAgent === "custom" ? splitCmd(wf.customReviewCmd) : [...preset.argv];
-  if (!argv.length) argv = ["opencode", "-m", "github-copilot/claude-opus-5.5"];
+  if (!argv.length) argv = ["claude"];
   const prompt = (wf.reviewPrompt ?? DEFAULT_REVIEW_PROMPT).trim();
   if (prompt) {
     if (preset.flag) argv = [...argv, preset.flag, prompt];
     else if (argv[0] === "opencode") argv = [...argv, "--prompt", prompt];
     else if (argv[0] === "agy") argv = [...argv, "-i", prompt];
+    else if (argv[0] === "claude") argv = [...argv, prompt];
   }
 
   if (!item.active) run("space.select", { id: item.spaceId });
@@ -710,10 +711,10 @@ export default class GruvboxReview extends View {
                     .text_color(t.ansi14 ?? t.accent)
                     .cursor_pointer()
                     .hover((s) => s.bg(t.ansi14 ?? t.accent).text_color(t.background))
-                    .tooltip(`Launch ${(REVIEW_PRESETS[activeWorkflow().reviewAgent] ?? REVIEW_PRESETS["opencode-opus"]).label} pre-commit code review`)
+                    .tooltip(`Launch ${(REVIEW_PRESETS[activeWorkflow().reviewAgent] ?? REVIEW_PRESETS.claude).label} pre-commit code review`)
                     .on_click(() => launchAIReview(item))
                     .child(svg("mods/gruvbox-workflow/sparkle.svg").size(10.5))
-                    .child(`AI Review (${(REVIEW_PRESETS[activeWorkflow().reviewAgent] ?? REVIEW_PRESETS["opencode-opus"]).short})`),
+                    .child(`AI Review (${(REVIEW_PRESETS[activeWorkflow().reviewAgent] ?? REVIEW_PRESETS.claude).short})`),
                 )
                 .child(
                   h_flex()
@@ -861,10 +862,10 @@ export default class GruvboxReview extends View {
               .text_color(t.ansi14 ?? t.muted)
               .cursor_pointer()
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .tooltip("Configure Coding & AI Review agents (swap OpenCode Claude Opus ⇄ Antigravity)")
+              .tooltip("Configure Coding & AI Review agents")
               .on_click(() => openOverlay({ mod: "gruvbox-workflow", kind: "dialog", width: 680, height: 530 }))
               .child(svg("mods/gruvbox-workflow/sparkle.svg").size(10))
-              .child((REVIEW_PRESETS[activeWorkflow().reviewAgent] ?? REVIEW_PRESETS["opencode-opus"]).short),
+              .child((REVIEW_PRESETS[activeWorkflow().reviewAgent] ?? REVIEW_PRESETS.claude).short),
           )
           .child(
             div()

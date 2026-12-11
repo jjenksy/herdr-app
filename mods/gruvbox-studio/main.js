@@ -21,7 +21,7 @@ import {
 const I = (name, size = 18) => svg(`mods/gruvbox-studio/${name}.svg`).size(size).flex_none();
 
 const AGENT_CFG = {
-  agy: { short: "agy", label: "Antigravity CLI", argv: ["agy"] },
+  claude: { short: "claude", label: "Claude Code", argv: ["claude"] },
   "opencode-opus": { short: "Opus", label: "OpenCode · Claude Opus", argv: ["opencode", "-m", "github-copilot/claude-opus-5.5"] },
   "opencode-sonnet": { short: "Sonnet", label: "OpenCode · Claude Sonnet", argv: ["opencode", "-m", "github-copilot/claude-sonnet-5.5"] },
   "opencode-default": { short: "OpenCode", label: "OpenCode", argv: ["opencode"] },
@@ -45,10 +45,10 @@ function splitCmd(cmd) {
 
 function launchCodingAgent() {
   const wf = shared("gruvbox.workflow") ?? {};
-  const id = wf.codingAgent ?? "agy";
-  const preset = AGENT_CFG[id] ?? AGENT_CFG.agy;
+  const id = wf.codingAgent ?? "claude";
+  const preset = AGENT_CFG[id] ?? AGENT_CFG.claude;
   let argv = id === "custom" ? splitCmd(wf.customCodingCmd) : [...preset.argv];
-  if (!argv.length) argv = ["agy"];
+  if (!argv.length) argv = ["claude"];
   const sp = spaces().find((s) => s.active);
   const f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -256,7 +256,7 @@ export default class GruvboxStudio extends View {
       .child(
         (() => {
           const wf = shared("gruvbox.workflow") ?? {};
-          const preset = AGENT_CFG[wf.codingAgent] ?? AGENT_CFG.agy;
+          const preset = AGENT_CFG[wf.codingAgent] ?? AGENT_CFG.claude;
           return pillBtn(
             "studio-launch-coding",
             false,

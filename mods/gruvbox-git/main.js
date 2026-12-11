@@ -78,7 +78,7 @@ const DEFAULT_REVIEW_PROMPT =
   "Review all uncommitted and staged git changes in this repository before I commit and push. Focus on bugs, edge cases, regressions, security/error handling, and missing tests. Summarize actionable findings concisely by severity.";
 
 const WF_PRESETS = {
-  agy: { label: "Antigravity CLI", short: "agy", argv: ["agy"], flag: "-i" },
+  claude: { label: "Claude Code", short: "claude", argv: ["claude"], flag: null },
   "opencode-opus": { label: "OpenCode · Claude Opus", short: "Opus", argv: ["opencode", "-m", "github-copilot/claude-opus-5.5"], flag: "--prompt" },
   "opencode-sonnet": { label: "OpenCode · Claude Sonnet", short: "Sonnet", argv: ["opencode", "-m", "github-copilot/claude-sonnet-5.5"], flag: "--prompt" },
   "opencode-default": { label: "OpenCode", short: "OpenCode", argv: ["opencode"], flag: "--prompt" },
@@ -103,13 +103,13 @@ function splitCmd(cmd) {
 function getReviewConfig() {
   const s = shared("gruvbox.workflow");
   const wf = {
-    reviewAgent: "opencode-opus",
+    reviewAgent: "claude",
     reviewPlacement: "tab",
     reviewPrompt: DEFAULT_REVIEW_PROMPT,
-    customReviewCmd: "opencode -m github-copilot/claude-opus-5.5",
+    customReviewCmd: "claude",
     ...(s && typeof s === "object" ? s : {}),
   };
-  const preset = WF_PRESETS[wf.reviewAgent] ?? WF_PRESETS["opencode-opus"];
+  const preset = WF_PRESETS[wf.reviewAgent] ?? WF_PRESETS.claude;
   return { wf, preset };
 }
 
@@ -732,12 +732,13 @@ export default class GruvboxGit extends View {
     if (!this.repo) return;
     const { wf, preset } = getReviewConfig();
     let argv = wf.reviewAgent === "custom" ? splitCmd(wf.customReviewCmd) : [...preset.argv];
-    if (!argv.length) argv = ["opencode", "-m", "github-copilot/claude-opus-5.5"];
+    if (!argv.length) argv = ["claude"];
     const prompt = (wf.reviewPrompt ?? DEFAULT_REVIEW_PROMPT).trim();
     if (prompt) {
       if (preset.flag) argv = [...argv, preset.flag, prompt];
       else if (argv[0] === "opencode") argv = [...argv, "--prompt", prompt];
       else if (argv[0] === "agy") argv = [...argv, "-i", prompt];
+      else if (argv[0] === "claude") argv = [...argv, prompt];
     }
     const activeSpace = spaces().find((s) => s.active);
     if (this.isOverlay && props()?.overlay) closeOverlay(props().overlay);
